@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+	LaunchAgent for the quest relay (macOS). Edit the two paths below, then:
+	  cp quest-relay.launchagent.plist ~/Library/LaunchAgents/
+	  launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/quest-relay.launchagent.plist
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>quest-relay</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/local/bin/node</string>
+		<string>/path/to/quest-relay.js</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+	<key>StandardOutPath</key>
+	<string>/tmp/quest-relay.log</string>
+	<key>StandardErrorPath</key>
+	<string>/tmp/quest-relay.err.log</string>
+</dict>
+</plist>
