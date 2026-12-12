@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Discord Quest Automator
 // @namespace    https://github.com/xPokerr/discord-quest-automator
-// @version      2026.12.11
+// @version      2026.12.12
 // @description  Completes Discord Quests (video, play, stream, activity missions) without playing them
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -10,6 +10,8 @@
 // @grant        unsafeWindow
 // @connect      discordsays.com
 // @connect      *.discordsays.com
+// @updateURL    https://raw.githubusercontent.com/xPokerr/discord-quest-automator/main/discord-quest-automation.user.js
+// @downloadURL  https://raw.githubusercontent.com/xPokerr/discord-quest-automator/main/discord-quest-automation.user.js
 // @run-at       document-idle
 // ==/UserScript==
 //
@@ -109,7 +111,6 @@ const T = STRINGS[LOCALE];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const withTimeout = (promise, ms, label = "timeout") =>
 	Promise.race([promise, new Promise((_, rej) => setTimeout(() => rej(new Error(label)), ms))]);
-const normalizeText = s => (s || "").replace(/\s+/g, " ").trim();
 const isVisible = el => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
 const buttonText = b => normalizeText(b.textContent);
 
@@ -161,15 +162,56 @@ const isApp = typeof W.DiscordNative !== "undefined";
 // 1. UI automation: accept quests, open "Watch"/"Resume" for 1s then close
 //    Driven by the tiles of the Quests page (id="quest-tile-<questId>") so only relevant quests are touched.
 const uiCooldown = new Map();
-const clickOnce = (key, btn, ms = 20000) => {
+const clickOnce = (key, btn, ms = 20000, isSafe = () => true) => {
 	const last = uiCooldown.get(key) || 0;
 	if (Date.now() - last < ms) return false;
+	if (!btn || !isSafe()) {
+		log(`🛑 refusing to press an unexpected button (${key})`);
+		return false;
+	}
 	uiCooldown.set(key, Date.now());
 	btn.click();
 	return true;
 };
 
-const WATCH_RE = /^(Guarda|Riprendi|Watch|Resume)\b/i;
+/*
+ * Click safety.
+ *
+ * Quest tiles carry external call-to-actions next to the real action button: the same quest can
+ * show "Guarda ora" (which opens a browser tab on a publisher site) and "Guarda 59 s" (the video
+ * player). Matching by prefix ("^Guarda") therefore ends up opening the external site on a loop,
+ * so a watch label must either be the bare verb or the verb followed by a duration, and no label
+ * carrying an external CTA word may ever be pressed.
+ *
+ * @testable-start
+ */
+const normalizeText = s => (s || "").replace(/\s+/g, " ").trim();
+
+const WATCH_VERBS = ["guarda", "riprendi", "watch", "resume"];
+const WATCH_WITH_TIME_RE = /^(?:guarda|riprendi|watch|resume)\s+\d+\s*(?:s|sec|secs|secondi|secondo|seconds?)?$/i;
+const EXTERNAL_CTA_RE = /\b(?:ora|now|gratis|free|wishlist|acquista|buy|scarica|download|registrati|sign\s*up|scopri|learn\s*more|trailer|installa|install)\b/i;
+
+/**
+ * True only for the quest's own video button: "Guarda", "Riprendi 12 s", "Watch 30s", ...
+ * Deliberately false for "Guarda ora", "Watch now", "Watch trailer", "Gioca ora".
+ * @param {string} label button text
+ * @returns {boolean}
+ */
+const isWatchLabel = label => {
+	const value = normalizeText(label).toLowerCase();
+	if (!value) return false;
+	if (WATCH_VERBS.includes(value)) return true;
+	return WATCH_WITH_TIME_RE.test(value);
+};
+
+/**
+ * True for labels that lead outside Discord (they open a tab in the default browser).
+ * @param {string} label button text
+ * @returns {boolean}
+ */
+const isExternalCtaLabel = label => EXTERNAL_CTA_RE.test(normalizeText(label));
+/* @testable-end */
+
 const ACCEPT_TEXTS = ["Accetta missione", "Accetta", "Accetta e gioca", "Accept quest", "Accept", "Accept and play"];
 const CONFIRM_TEXTS = ["Autorizza", "Conferma", "Continua", "Sì, accetta", "Authorize", "Confirm", "Continue", "Yes, accept"];
 const CLAIM_RE = /^(Riscatta|Claim)\b/i;
@@ -189,19 +231,33 @@ const questState = id => {
 const questTiles = () => [...document.querySelectorAll('article[id^="quest-tile-"]')]
 	.map(tile => ({ tile, id: (tile.id || "").replace("quest-tile-", "") }));
 
-const tileButton = (tile, matcher) => [...tile.querySelectorAll("button")].find(b => {
-	if (!isVisible(b)) return false;
-	const t = buttonText(b);
+// A button we are allowed to press: a real <button>, visible, and never a link.
+const canPress = btn => {
+	if (!btn || btn.tagName !== "BUTTON" || !isVisible(btn)) return false;
+	if (btn.closest("a[href]") || btn.querySelector("a[href]")) return false;
+	if (btn.hasAttribute("target") || btn.hasAttribute("formaction")) return false;
+	return true;
+};
+
+const labelMatches = (btn, matcher) => {
+	const t = buttonText(btn);
 	return typeof matcher === "string" ? t === matcher : matcher.test(t);
-});
+};
+
+const tileButton = (tile, matcher) => [...tile.querySelectorAll("button")].find(b =>
+	canPress(b) && !isExternalCtaLabel(buttonText(b)) && labelMatches(b, matcher));
+
+// The quest's own video button: never the external CTA sitting next to it.
+const tileWatchButton = tile => [...tile.querySelectorAll("button")].find(b =>
+	canPress(b) && isWatchLabel(buttonText(b)));
 
 // fallback for quests outside the grid (Quests panel from the quest bar): only inside a quest context
 const inQuestContext = btn => !!btn.closest('[class*="quest" i], [id^="quest-tile-"], [role="dialog"]');
-const contextButton = matcher => [...document.querySelectorAll("button")].find(b => {
-	if (!isVisible(b) || !inQuestContext(b)) return false;
-	const t = buttonText(b);
-	return typeof matcher === "string" ? t === matcher : matcher.test(t);
-});
+const contextButton = matcher => [...document.querySelectorAll("button")].find(b =>
+	canPress(b) && inQuestContext(b) && !isExternalCtaLabel(buttonText(b)) && labelMatches(b, matcher));
+
+const contextWatchButton = () => [...document.querySelectorAll("button")].find(b =>
+	canPress(b) && inQuestContext(b) && isWatchLabel(buttonText(b)));
 
 // Manual "Claim quest" button (next to the filters)
 const getClaimableQuests = () => [...(QuestsStore?.quests?.values?.() ?? [])].filter(x =>
@@ -441,11 +497,11 @@ function closePlayer() {
 }
 
 let uiBusy = false;
-async function runUiAction(id, key, btn, cooldown, action) {
+async function runUiAction(id, key, btn, cooldown, action, isSafe) {
 	const owner = id || "__qauto_ui__";
 	if (!questGate.acquire(owner)) return false;
 	try {
-		if (!clickOnce(key, btn, cooldown)) return false;
+		if (!clickOnce(key, btn, cooldown, isSafe)) return false;
 		await action();
 		return true;
 	} finally {
@@ -487,14 +543,14 @@ async function uiTick() {
 		// 2) "Watch"/"Resume": open, wait 1s, close (auto-enrolls and records real progress)
 		const isWatch = !st || st.tasks.some(t => t === "WATCH_VIDEO" || t === "WATCH_VIDEO_ON_MOBILE");
 		if ((!st || (!st.completed && !st.standardDone)) && isWatch) {
-			const btn = inTile ? tileButton(tile, WATCH_RE) : contextButton(WATCH_RE);
+			const btn = inTile ? tileWatchButton(tile) : contextWatchButton();
 			if (btn) await runUiAction(id, `watch-${id}`, btn, 60000, async () => {
 				log(`👁️ Watch started (${buttonText(btn)}) — closing after 1s`);
 				flashTile(id || null, T.watching);
 				await sleep(1000);
 				closePlayer();
 				await sleep(800);
-			});
+			}, () => canPress(btn) && isWatchLabel(buttonText(btn)));
 		}
 
 	}
@@ -1285,6 +1341,7 @@ setInterval(logStatus, 60000);
 
 // Exposed for manual control from the console: __qauto.markTile(id, label), __qauto.flashTile(...), __qauto.completeIndicator(...), __qauto.logStatus()
 W.__qauto = { markTile, flashTile, completeIndicator, finishQuest, logStatus, getQuests: getPendingQuests, uiTick, scanStandardQuests, updateClaimButton, onClaimClick, getClaimableQuests, findFirstClaimable, applyTileVisibility, ensureFilterPopout, runActivityQuest, findRelay };
+W.__qauto.debug = { isWatchLabel, isExternalCtaLabel, canPress, WATCH_WITH_TIME_RE, EXTERNAL_CTA_RE };
 
 if (ACTIVITY_BYPASS) {
 	findRelay(true).then(base => {

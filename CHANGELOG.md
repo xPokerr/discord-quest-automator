@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026.12.12 — Fix: external call-to-action clicked on a loop
+
+- A quest tile can carry an external CTA next to the real button ("Guarda ora" -> publisher site,
+  "Guarda 59 s" -> video player). `WATCH_RE` matched any label starting with "Guarda", and
+  `tileButton()` returns the first match in DOM order, so the script pressed the CTA and opened the
+  site in the default browser every 60 seconds.
+- The watch matcher is now strict: the bare verb ("Guarda", "Watch") or the verb followed by a
+  duration ("Guarda 59 s", "Watch 30s"), nothing else.
+- Added `canPress()`: only a visible `<button>` that is not, and does not contain, an `<a href>`,
+  and carries no `target`/`formaction`.
+- Added `isExternalCtaLabel()` and a last-moment label assertion inside `clickOnce()`: any label
+  with an external CTA word ("ora", "now", "wishlist", "acquista", "buy", "scarica", "download",
+  "registrati", "scopri", "learn more", "trailer", "installa", "install", "gratis", "free") is
+  refused and logged as `🛑 refusing to press an unexpected button`.
+- `tests/matchers.test.mjs` covers 30+ real labels (`node --test tests/`), including the exact
+  buttons that triggered the bug.
+- Added `@updateURL`/`@downloadURL`, and `window.__qauto.debug` exposes the matchers for auditing.
+
 ## 2026.12.11 — English release, userscript mode, simpler activity flow
 
 - Whole script and documentation translated to English; logs are prefixed with `[quest-automator]`.

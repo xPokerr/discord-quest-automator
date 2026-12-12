@@ -82,6 +82,14 @@ a DevTools snippet (*Sources → Snippets*) to re-run it with two keys.
 Everything is at the top of the script: `ACTIVITY_BYPASS` (set to `false` to leave activity
 missions alone), `ACTIVITY_SCOPES`, `ACTIVITY_RELAY_PORTS`, the scan intervals and the cooldowns.
 
+## Click safety
+
+Quest tiles show an external call-to-action next to the real button: the same tile carries
+"Guarda ora" (opens a publisher site in your browser) and "Guarda 59 s" (the video player). The
+script only presses a watch button whose label is the bare verb or the verb followed by a duration,
+never a link and never anything matching an external CTA word. Fixed in 2026.12.12, covered by
+`tests/matchers.test.mjs`.
+
 ## Risks
 
 Automating quests may violate Discord's Terms of Service, and Discord has been enforcing against
@@ -95,6 +103,8 @@ is loopback-only.
 - Web client, Tampermonkey 5.5.1: an activity mission completed end to end with **no relay**
   (the relay log stayed empty while the quest completed).
 - Web client, console mode with the local relay: same result, and the OAuth grant is revoked.
+- Web client, Tampermonkey 5.5.1, 2026.12.12: the quest with both "Guarda ora" and "Guarda 59 s" is
+  live; with the fixed matcher no external tab opens while the video button still gets pressed.
 - Not verified: Violentmonkey (not installed on the test machine; its source shows that it injects
   the `Referer` header through `declarativeNetRequest`/`webRequest`, like Tampermonkey), and the
   desktop app (the page and its CSP are the same, but it was not driven by the test).
