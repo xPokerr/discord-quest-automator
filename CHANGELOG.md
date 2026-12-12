@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026.12.13 — Self-updating installs
+
+- Header completed for distribution: `@author`, `@homepageURL`, `@supportURL`, `@license`,
+  `@noframes` (the script now only runs in the top-level Discord page, not in its iframes).
+- `@updateURL`/`@downloadURL` point at the raw file on `main`, so every installed copy pulls a new
+  `@version` automatically (12h default schedule, or on demand from the manager).
+- README documents the release rule: a push is only delivered when `@version` is bumped.
+
 ## 2026.12.12 — Fix: external call-to-action clicked on a loop
 
 - A quest tile can carry an external CTA next to the real button ("Guarda ora" -> publisher site,

@@ -22,6 +22,22 @@ The script runs in the manager's sandbox, so it reaches Discord's internals thro
 `unsafeWindow` and sends the two activity requests with `GM_xmlhttpRequest`, which is not subject
 to the page CSP. No relay, no local process.
 
+## Updates
+
+Installed copies update themselves. The header points `@updateURL` and `@downloadURL` at the raw
+file on `main`, and Tampermonkey/Violentmonkey compare `@version` on their own schedule (12 hours
+by default, configurable in the manager settings, plus once at browser start). Nothing to do on
+the user side.
+
+When publishing a change, only two rules matter:
+
+1. bump `@version` (e.g. `2026.12.13` → `2026.12.14`); a push without a bump is never picked up;
+2. keep the file path on `main`, since the header names that exact raw URL.
+
+Without a bump the installed copy stays put. A fresh check can be forced from the manager's
+dashboard (the script's menu → *Check for updates*, or *Utilities → Check for updates*), and a
+manual reinstall from the raw URL is always possible.
+
 ## Install in the console (activity missions need the relay)
 
 1. Start the relay: `node quest-relay.js` (loopback only, see below).

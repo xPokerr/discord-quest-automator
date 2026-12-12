@@ -1,8 +1,12 @@
 // ==UserScript==
 // @name         Discord Quest Automator
 // @namespace    https://github.com/xPokerr/discord-quest-automator
-// @version      2026.12.12
+// @version      2026.12.13
 // @description  Completes Discord Quests (video, play, stream, activity missions) without playing them
+// @author       xPokerr
+// @homepageURL  https://github.com/xPokerr/discord-quest-automator
+// @supportURL   https://github.com/xPokerr/discord-quest-automator/issues
+// @license      MIT
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
 // @match        https://canary.discord.com/*
@@ -13,6 +17,7 @@
 // @updateURL    https://raw.githubusercontent.com/xPokerr/discord-quest-automator/main/discord-quest-automation.user.js
 // @downloadURL  https://raw.githubusercontent.com/xPokerr/discord-quest-automator/main/discord-quest-automation.user.js
 // @run-at       document-idle
+// @noframes
 // ==/UserScript==
 //
 // The same file runs in two ways:
