@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026.12.15 — Fix: videos labelled in minutes were not started
+
+- Regression from 2026.12.12: the strict watch matcher only knew seconds ("Guarda 59 s"), so tiles
+  labelled "Guarda 1m" were ignored and those videos never started. The matcher now accepts
+  seconds, minutes, hours and mm:ss ("Guarda 1m", "Guarda 2 minuti", "Riprendi 1:30", "Watch 1h").
+  "Guarda ora" and the other external CTAs are still refused.
+
 ## 2026.12.14 — Desktop-only quests are skipped in the browser
 
 - Checked on a real PLAY_ON_DESKTOP quest: `POST /quests/{id}/heartbeat` from a web session is

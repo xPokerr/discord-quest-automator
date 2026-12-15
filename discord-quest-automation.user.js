@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Discord Quest Automator
 // @namespace    https://github.com/xPokerr/discord-quest-automator
-// @version      2026.12.14
+// @version      2026.12.15
 // @description  Completes Discord Quests (video, play, stream, activity missions) without playing them
 // @author       xPokerr
 // @homepageURL  https://github.com/xPokerr/discord-quest-automator
@@ -213,7 +213,7 @@ const clickOnce = (key, btn, ms = 20000, isSafe = () => true) => {
 const normalizeText = s => (s || "").replace(/\s+/g, " ").trim();
 
 const WATCH_VERBS = ["guarda", "riprendi", "watch", "resume"];
-const WATCH_WITH_TIME_RE = /^(?:guarda|riprendi|watch|resume)\s+\d+\s*(?:s|sec|secs|secondi|secondo|seconds?)?$/i;
+const WATCH_WITH_TIME_RE = /^(?:guarda|riprendi|watch|resume)\s+(?:\d+:\d{2}|\d+(?:[.,]\d+)?\s*(?:h|ore?|hours?|m|min|mins|minuti|minuto|minutes?|s|sec|secs|secondi|secondo|seconds?)?)$/i;
 const EXTERNAL_CTA_RE = /\b(?:ora|now|gratis|free|wishlist|acquista|buy|scarica|download|registrati|sign\s*up|scopri|learn\s*more|trailer|installa|install)\b/i;
 
 /**
