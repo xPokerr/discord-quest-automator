@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026.12.14 — Desktop-only quests are skipped in the browser
+
+- Checked on a real PLAY_ON_DESKTOP quest: `POST /quests/{id}/heartbeat` from a web session is
+  refused with HTTP 401 (code 40001), also when sending desktop client headers, while other
+  authenticated calls from the same session return 200. Play/stream quests therefore cannot be
+  completed from a browser.
+- New `isDesktopOnly(quest)`: in a browser, quests whose tasks are all PLAY_ON_DESKTOP /
+  STREAM_ON_DESKTOP (or that mix a desktop task with `joinOperator: "and"`) are no longer accepted
+  by the UI automation and no longer enter the standard queue. Quests that also offer a
+  browser-completable task (e.g. WATCH_VIDEO with "or") are unaffected. The desktop app is
+  unchanged.
+- The status log reports them once per minute as skipped.
+
 ## 2026.12.13 — Self-updating installs
 
 - Header completed for distribution: `@author`, `@homepageURL`, `@supportURL`, `@license`,

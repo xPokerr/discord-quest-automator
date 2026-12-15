@@ -22,6 +22,12 @@ The script runs in the manager's sandbox, so it reaches Discord's internals thro
 `unsafeWindow` and sends the two activity requests with `GM_xmlhttpRequest`, which is not subject
 to the page CSP. No relay, no local process.
 
+## Limits
+
+Play and stream quests (PLAY_ON_DESKTOP, STREAM_ON_DESKTOP) need the Discord desktop client:
+the server rejects their heartbeat from a browser session. In a browser the script leaves them
+alone (it does not accept them and does not queue them); in the desktop app it still handles them.
+
 ## Updates
 
 Installed copies update themselves. The header points `@updateURL` and `@downloadURL` at the raw

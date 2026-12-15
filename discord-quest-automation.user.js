@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Discord Quest Automator
 // @namespace    https://github.com/xPokerr/discord-quest-automator
-// @version      2026.12.13
+// @version      2026.12.14
 // @description  Completes Discord Quests (video, play, stream, activity missions) without playing them
 // @author       xPokerr
 // @homepageURL  https://github.com/xPokerr/discord-quest-automator
@@ -142,6 +142,25 @@ const isActivityOnly = q => {
 	return tasks.length > 0 && tasks.every(t => t === ACTIVITY_TASK);
 };
 
+const DESKTOP_TASKS = ["PLAY_ON_DESKTOP", "STREAM_ON_DESKTOP"];
+
+/**
+ * True when a quest can only be completed by the desktop client and we are in a browser.
+ * The server refuses the play/stream heartbeat from web sessions (HTTP 401, code 40001, checked
+ * on a real quest, also with desktop headers), so such quests can never advance here.
+ * With joinOperator "or" a browser-completable task (e.g. WATCH_VIDEO) is enough to keep the
+ * quest; with "and" a single desktop task blocks it.
+ * @param {object} q
+ * @returns {boolean}
+ */
+function isDesktopOnly(q) {
+	if (isApp) return false;
+	const tasks = taskNamesOf(q);
+	if (!tasks.some(t => DESKTOP_TASKS.includes(t))) return false;
+	const op = String((q.config?.taskConfig ?? q.config?.taskConfigV2)?.joinOperator ?? "or").toLowerCase();
+	return op === "and" ? true : tasks.every(t => DESKTOP_TASKS.includes(t));
+}
+
 /**
  * Quests that still need work: enrolled standard quests and every activity mission
  * (enrolled or not, module 2.5 enrolls them).
@@ -155,6 +174,7 @@ function getPendingQuests() {
 		const activityOnly = !hasStandard && tasks.includes(ACTIVITY_TASK);
 		const scriptDone = x._qautoFinished || (hasStandard && standardFinishedIds.has(x.id));
 		if (scriptDone || x.userStatus?.completedAt || !tc?.tasks) return false;
+		if (isDesktopOnly(x)) return false;
 		if (!(new Date(x.config?.expiresAt).getTime() > Date.now())) return false;
 		// activity missions do not need to be enrolled beforehand: module 2.5 enrolls them
 		if (activityOnly) return true;
@@ -229,7 +249,8 @@ const questState = id => {
 		enrolled: !!q.userStatus?.enrolledAt,
 		completed: !!q.userStatus?.completedAt,
 		standardDone: !!q._qautoFinished,
-		tasks: Object.keys((q.config?.taskConfig ?? q.config?.taskConfigV2)?.tasks || {})
+		tasks: Object.keys((q.config?.taskConfig ?? q.config?.taskConfigV2)?.tasks || {}),
+		desktopOnly: isDesktopOnly(q)
 	};
 };
 
@@ -533,7 +554,8 @@ async function uiTick() {
 		const st = id ? questState(id) : null;
 		const inTile = !!tile;
 
-		// 1) Accept quests that are not enrolled yet
+		// 1) Accept quests that are not enrolled yet (never desktop-only ones in a browser)
+		if (st?.desktopOnly) continue;
 		if (!st || !st.enrolled) {
 			const btn = inTile
 				? (tileButton(tile, ACCEPT_TEXTS[0]) || tileButton(tile, ACCEPT_TEXTS[1]) || tileButton(tile, ACCEPT_TEXTS[2]))
@@ -1319,6 +1341,11 @@ log("📡 Standard quest scan active — newly accepted quests are processed eve
  * Prints what is pending and why, so a quiet console does not look like a dead script.
  */
 function logStatus() {
+	const skipped = [...(QuestsStore?.quests?.values?.() ?? [])]
+		.filter(q => !q.userStatus?.completedAt && new Date(q.config?.expiresAt).getTime() > Date.now() && isDesktopOnly(q));
+	if (skipped.length) {
+		log(`⏭️ Skipped, desktop app only (${skipped.length}): ${skipped.map(q => q.config.messages.questName).join(" · ")}`);
+	}
 	const pending = getPendingQuests();
 	if (!pending.length) {
 		log("⏳ Nothing pending — everything is completed or expired. Waiting for new quests.");
@@ -1346,7 +1373,7 @@ setInterval(logStatus, 60000);
 
 // Exposed for manual control from the console: __qauto.markTile(id, label), __qauto.flashTile(...), __qauto.completeIndicator(...), __qauto.logStatus()
 W.__qauto = { markTile, flashTile, completeIndicator, finishQuest, logStatus, getQuests: getPendingQuests, uiTick, scanStandardQuests, updateClaimButton, onClaimClick, getClaimableQuests, findFirstClaimable, applyTileVisibility, ensureFilterPopout, runActivityQuest, findRelay };
-W.__qauto.debug = { isWatchLabel, isExternalCtaLabel, canPress, WATCH_WITH_TIME_RE, EXTERNAL_CTA_RE };
+W.__qauto.debug = { isDesktopOnly, isWatchLabel, isExternalCtaLabel, canPress, WATCH_WITH_TIME_RE, EXTERNAL_CTA_RE };
 
 if (ACTIVITY_BYPASS) {
 	findRelay(true).then(base => {
